@@ -1,102 +1,52 @@
 "use client"
 
 import { useGrid } from "@/contexts/grid-context"
-import { Badge } from "@/components/ui/badge"
-import { Clock, Target, Zap, Brain } from "lucide-react"
+import { ALGORITHM_DETAILS } from "@/lib/algorithm-details"
+
+const LEGEND = [
+  ["Start", "bg-green-500"],
+  ["End", "bg-red-500"],
+  ["Wall", "bg-gray-900 ring-1 ring-gray-500"],
+  ["Visited", "bg-blue-400"],
+  ["Path", "bg-yellow-400"],
+]
 
 export function AlgorithmInfo() {
-  const { selectedAlgorithm } = useGrid()
-
-  const algorithmDetails = {
-    bfs: {
-      name: "Breadth-First Search",
-      description: "Explores nodes level by level, guaranteeing the shortest path in unweighted graphs.",
-      timeComplexity: "O(V + E)",
-      spaceComplexity: "O(V)",
-      guaranteesOptimal: true,
-      icon: <Target className="w-4 h-4" />,
-    },
-    dfs: {
-      name: "Depth-First Search",
-      description: "Explores as far as possible along each branch before backtracking.",
-      timeComplexity: "O(V + E)",
-      spaceComplexity: "O(V)",
-      guaranteesOptimal: false,
-      icon: <Brain className="w-4 h-4" />,
-    },
-    dijkstra: {
-      name: "Dijkstra's Algorithm",
-      description: "Finds shortest paths from source to all vertices in weighted graphs with non-negative weights.",
-      timeComplexity: "O((V + E) log V)",
-      spaceComplexity: "O(V)",
-      guaranteesOptimal: true,
-      icon: <Clock className="w-4 h-4" />,
-    },
-    astar: {
-      name: "A* Search",
-      description: "Uses heuristics to guide search towards the goal, combining Dijkstra with greedy best-first.",
-      timeComplexity: "O(b^d)",
-      spaceComplexity: "O(b^d)",
-      guaranteesOptimal: true,
-      icon: <Zap className="w-4 h-4" />,
-    },
-  }
-
-  const details = algorithmDetails[selectedAlgorithm]
+  const { selectedAlgorithm, summary } = useGrid()
+  const details = ALGORITHM_DETAILS[selectedAlgorithm]
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        {details.icon}
-        <h3 className="text-lg font-semibold text-gray-800">{details.name}</h3>
+    <section className="grid gap-6 rounded-lg bg-gray-800 p-4 text-gray-200 sm:p-6 md:grid-cols-2">
+      <div>
+        <h2 className="text-lg font-semibold text-white">{details.name}</h2>
+        <p className="mt-1 text-sm">{details.description}</p>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-gray-400">Time</dt>
+          <dd>{details.time}</dd>
+          <dt className="text-gray-400">Space</dt>
+          <dd>{details.space}</dd>
+          <dt className="text-gray-400">Shortest path</dt>
+          <dd>{details.shortest ? "Guaranteed" : "Not guaranteed"}</dd>
+        </dl>
       </div>
-
-      <p className="text-sm text-gray-600 leading-relaxed">{details.description}</p>
-
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-700">Time Complexity:</span>
-          <Badge variant="secondary">{details.timeComplexity}</Badge>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-700">Space Complexity:</span>
-          <Badge variant="secondary">{details.spaceComplexity}</Badge>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-700">Optimal Path:</span>
-          <Badge variant={details.guaranteesOptimal ? "default" : "destructive"}>
-            {details.guaranteesOptimal ? "Guaranteed" : "Not Guaranteed"}
-          </Badge>
-        </div>
+      <div>
+        <h2 className="text-lg font-semibold text-white">Last run</h2>
+        <p className="mt-1 text-sm" role="status">
+          {!summary
+            ? "Press Visualize to see how many cells the search explores."
+            : summary.steps === null
+              ? `${ALGORITHM_DETAILS[summary.algorithm].name} explored ${summary.visited} cells and found no route.`
+              : `${ALGORITHM_DETAILS[summary.algorithm].name} explored ${summary.visited} cells and found a route of ${summary.steps} steps.`}
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          {LEGEND.map(([label, colour]) => (
+            <li key={label} className="flex items-center gap-2">
+              <span className={`h-3 w-3 rounded-sm ${colour}`} />
+              {label}
+            </li>
+          ))}
+        </ul>
       </div>
-
-      <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
-        <h4 className="text-sm font-semibold text-blue-800 mb-2">Legend</h4>
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-green-500 rounded"></div>
-            <span>Start</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-red-500 rounded"></div>
-            <span>End</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-gray-800 rounded"></div>
-            <span>Wall</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-blue-200 rounded"></div>
-            <span>Visited</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 bg-yellow-400 rounded"></div>
-            <span>Path</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    </section>
   )
 }

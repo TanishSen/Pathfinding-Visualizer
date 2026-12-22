@@ -1,450 +1,179 @@
 "use client"
 
-import React, { createContext, useContext, useState, useCallback } from "react"
+import type React from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import {
+  findPath,
+  generateMaze as carveMaze,
+  type Algorithm,
+  type Coordinate,
+  type PathfindingResult,
+} from "@/lib/pathfinding"
 
-export type CellType = "empty" | "wall" | "start" | "end" | "visited" | "path" | "current"
-export type Algorithm = "bfs" | "dfs" | "dijkstra" | "astar"
+export type CellType = "empty" | "wall" | "start" | "end" | "visited" | "path"
+export type Speed = "slow" | "normal" | "fast"
 
-export interface Cell {
-  row: number
-  col: number
-  type: CellType
-  distance: number
-  heuristic: number
-  parent: Cell | null
-  isAnimated: boolean
+export interface RunSummary {
+  algorithm: Algorithm
+  visited: number
+  /** Moves from start to end, or null when there is no route. */
+  steps: number | null
 }
 
 export interface GridContextType {
-  grid: Cell[][]
-  startPoint: { row: number; col: number } | null
-  endPoint: { row: number; col: number } | null
+  grid: CellType[][]
   selectedAlgorithm: Algorithm
+  speed: Speed
   isVisualizing: boolean
-  drawingMode: "wall" | "start" | "end"
-
-  // Actions
-  initializeGrid: () => void
-  updateCell: (row: number, col: number, type: CellType) => void
-  setStartPoint: (row: number, col: number) => void
-  setEndPoint: (row: number, col: number) => void
+  summary: RunSummary | null
   setSelectedAlgorithm: (algorithm: Algorithm) => void
-  setIsVisualizing: (isVisualizing: boolean) => void
-  setDrawingMode: (mode: "wall" | "start" | "end") => void
-  clearGrid: () => void
+  setSpeed: (speed: Speed) => void
+  setWall: (cell: Coordinate, isWall: boolean) => void
+  moveEndpoint: (which: "start" | "end", to: Coordinate) => void
+  clearBoard: () => void
   clearPath: () => void
-  clearWallsAndWeights: () => void // New function to clear walls and weights
   generateMaze: () => void
-  visualizeAlgorithm: () => Promise<void>
+  visualize: () => Promise<void>
 }
 
 const GridContext = createContext<GridContextType | undefined>(undefined)
 
-const GRID_ROWS = 25 // Adjusted for better mobile experience
-const GRID_COLS = 50
+export const GRID_ROWS = 25
+export const GRID_COLS = 50
+
+const MS_PER_CELL: Record<Speed, number> = { slow: 40, normal: 10, fast: 2 }
+
+const emptyWalls = () => Array.from({ length: GRID_ROWS }, () => Array<boolean>(GRID_COLS).fill(false))
+const isAt = (a: Coordinate, row: number, col: number) => a.row === row && a.col === col
+
+async function requestPath(
+  grid: string[][],
+  start: Coordinate,
+  end: Coordinate,
+  algorithm: Algorithm,
+): Promise<PathfindingResult> {
+  try {
+    const response = await fetch("/api/pathfind", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ grid, start, end, algorithm }),
+    })
+    if (response.ok) return await response.json()
+  } catch {
+    // Offline or API down: the same solver runs in the browser.
+  }
+  return findPath(grid, start, end, algorithm)
+}
 
 export function GridProvider({ children }: { children: React.ReactNode }) {
-  const [grid, setGrid] = useState<Cell[][]>([])
-  const [startPoint, setStartPointState] = useState<{ row: number; col: number } | null>({ row: 12, col: 10 })
-  const [endPoint, setEndPointState] = useState<{ row: number; col: number } | null>({ row: 12, col: 40 })
+  const [walls, setWalls] = useState(emptyWalls)
+  const [start, setStart] = useState<Coordinate>({ row: 12, col: 10 })
+  const [end, setEnd] = useState<Coordinate>({ row: 12, col: 39 })
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<Algorithm>("dijkstra")
+  const [speed, setSpeed] = useState<Speed>("normal")
   const [isVisualizing, setIsVisualizing] = useState(false)
-  const [drawingMode, setDrawingMode] = useState<"wall" | "start" | "end">("wall")
+  const [result, setResult] = useState<PathfindingResult | null>(null)
+  const [shown, setShown] = useState(0)
+  const [summary, setSummary] = useState<RunSummary | null>(null)
+  const frame = useRef(0)
 
-  // Initialize grid with default start and end points
-  const initializeGrid = useCallback(() => {
-    const newGrid: Cell[][] = []
-    for (let row = 0; row < GRID_ROWS; row++) {
-      const currentRow: Cell[] = []
-      for (let col = 0; col < GRID_COLS; col++) {
-        let cellType: CellType = "empty"
-        if (row === 12 && col === 10) cellType = "start"
-        if (row === 12 && col === 40) cellType = "end"
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
-        currentRow.push({
-          row,
-          col,
-          type: cellType,
-          distance: Number.POSITIVE_INFINITY,
-          heuristic: 0,
-          parent: null,
-          isAnimated: false,
-        })
-      }
-      newGrid.push(currentRow)
-    }
-    setGrid(newGrid)
-  }, [])
-
-  // Initialize grid on mount
-  React.useEffect(() => {
-    initializeGrid()
-  }, [initializeGrid])
-
-  const updateCell = useCallback((row: number, col: number, type: CellType) => {
-    setGrid((prevGrid) => {
-      const newGrid = prevGrid.map((gridRow) => [...gridRow])
-      newGrid[row][col] = { ...newGrid[row][col], type }
-      return newGrid
-    })
-  }, [])
-
-  const setStartPoint = useCallback(
-    (row: number, col: number) => {
-      if (startPoint) {
-        updateCell(startPoint.row, startPoint.col, "empty")
-      }
-      updateCell(row, col, "start")
-      setStartPointState({ row, col })
-    },
-    [startPoint, updateCell],
-  )
-
-  const setEndPoint = useCallback(
-    (row: number, col: number) => {
-      if (endPoint) {
-        updateCell(endPoint.row, endPoint.col, "empty")
-      }
-      updateCell(row, col, "end")
-      setEndPointState({ row, col })
-    },
-    [endPoint, updateCell],
-  )
-
-  const clearGrid = useCallback(() => {
-    setGrid((prevGrid) => {
-      return prevGrid.map((row) =>
-        row.map((cell) => ({
-          ...cell,
-          type: cell.type === "start" || cell.type === "end" ? cell.type : "empty",
-          distance: Number.POSITIVE_INFINITY,
-          heuristic: 0,
-          parent: null,
-          isAnimated: false,
-        })),
-      )
-    })
-  }, [])
-
-  // This function now ONLY clears visited, path, and current nodes. Walls are preserved.
   const clearPath = useCallback(() => {
-    setGrid((prevGrid) => {
-      return prevGrid.map((row) =>
-        row.map((cell) => ({
-          ...cell,
-          type: cell.type === "visited" || cell.type === "path" || cell.type === "current" ? "empty" : cell.type,
-          distance: Number.POSITIVE_INFINITY,
-          heuristic: 0,
-          parent: null,
-          isAnimated: false,
-        })),
-      )
-    })
+    setResult(null)
+    setShown(0)
+    setSummary(null)
   }, [])
 
-  // New function to clear walls, visited, path, and current nodes.
-  const clearWallsAndWeights = useCallback(() => {
-    setGrid((prevGrid) => {
-      return prevGrid.map((row) =>
-        row.map((cell) => ({
-          ...cell,
-          type:
-            cell.type === "visited" || cell.type === "path" || cell.type === "current" || cell.type === "wall"
-              ? "empty"
-              : cell.type,
-          distance: Number.POSITIVE_INFINITY,
-          heuristic: 0,
-          parent: null,
-          isAnimated: false,
-        })),
-      )
-    })
-  }, [])
+  const clearBoard = useCallback(() => {
+    clearPath()
+    setWalls(emptyWalls())
+  }, [clearPath])
+
+  const setWall = useCallback(
+    ({ row, col }: Coordinate, isWall: boolean) => {
+      if (isAt(start, row, col) || isAt(end, row, col) || walls[row][col] === isWall) return
+      clearPath()
+      setWalls((previous) => previous.map((line, r) => (r === row ? line.map((was, c) => (c === col ? isWall : was)) : line)))
+    },
+    [start, end, walls, clearPath],
+  )
+
+  const moveEndpoint = useCallback(
+    (which: "start" | "end", to: Coordinate) => {
+      const other = which === "start" ? end : start
+      if (walls[to.row][to.col] || isAt(other, to.row, to.col)) return
+      clearPath()
+      if (which === "start") setStart(to)
+      else setEnd(to)
+    },
+    [start, end, walls, clearPath],
+  )
 
   const generateMaze = useCallback(() => {
-    clearGrid()
+    clearPath()
+    setWalls(carveMaze(GRID_ROWS, GRID_COLS, start, end))
+  }, [start, end, clearPath])
 
-    // Simple maze generation using randomized Prim's algorithm
-    const newGrid = grid.map((row) => [...row])
-
-    // Fill with walls
-    for (let row = 0; row < GRID_ROWS; row++) {
-      for (let col = 0; col < GRID_COLS; col++) {
-        if (newGrid[row][col].type !== "start" && newGrid[row][col].type !== "end") {
-          newGrid[row][col].type = "wall"
-        }
-      }
-    }
-
-    // Create passages
-    const passages: Array<{ row: number; col: number }> = []
-    const visited = new Set<string>()
-
-    // Start from a random point
-    const currentRow = Math.floor(Math.random() * GRID_ROWS)
-    const currentCol = Math.floor(Math.random() * GRID_COLS)
-
-    if (newGrid[currentRow][currentCol].type !== "start" && newGrid[currentRow][currentCol].type !== "end") {
-      newGrid[currentRow][currentCol].type = "empty"
-    }
-    visited.add(`${currentRow},${currentCol}`)
-
-    // Add neighboring walls to passages list
-    const addNeighbors = (row: number, col: number) => {
-      const directions = [
-        [-2, 0],
-        [2, 0],
-        [0, -2],
-        [0, 2],
-      ]
-      directions.forEach(([dr, dc]) => {
-        const newRow = row + dr
-        const newCol = col + dc
-        if (newRow >= 0 && newRow < GRID_ROWS && newCol >= 0 && newCol < GRID_COLS) {
-          if (!visited.has(`${newRow},${newCol}`)) {
-            passages.push({ row: newRow, col: newCol })
-          }
-        }
-      })
-    }
-
-    addNeighbors(currentRow, currentCol)
-
-    while (passages.length > 0) {
-      const randomIndex = Math.floor(Math.random() * passages.length)
-      const { row, col } = passages.splice(randomIndex, 1)[0]
-
-      if (!visited.has(`${row},${col}`)) {
-        // Find a visited neighbor
-        const directions = [
-          [-2, 0],
-          [2, 0],
-          [0, -2],
-          [0, 2],
-        ]
-        const validNeighbors = directions
-          .map(([dr, dc]) => ({ row: row + dr, col: col + dc }))
-          .filter(
-            ({ row: nr, col: nc }) =>
-              nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < GRID_COLS && visited.has(`${nr},${nc}`),
-          )
-
-        if (validNeighbors.length > 0) {
-          const neighbor = validNeighbors[Math.floor(Math.random() * validNeighbors.length)]
-
-          // Create passage
-          if (newGrid[row][col].type !== "start" && newGrid[row][col].type !== "end") {
-            newGrid[row][col].type = "empty"
-          }
-
-          // Create passage between current and neighbor
-          const midRow = (row + neighbor.row) / 2
-          const midCol = (col + neighbor.col) / 2
-          if (newGrid[midRow][midCol].type !== "start" && newGrid[midRow][midCol].type !== "end") {
-            newGrid[midRow][midCol].type = "empty"
-          }
-
-          visited.add(`${row},${col}`)
-          addNeighbors(row, col)
-        }
-      }
-    }
-
-    setGrid(newGrid)
-  }, [grid, clearGrid])
-
-  const visualizeAlgorithm = useCallback(async () => {
-    let result: any // Declare result variable here
-    if (!startPoint || !endPoint || isVisualizing) return
-
+  const visualize = useCallback(async () => {
+    if (isVisualizing) return
     setIsVisualizing(true)
-    clearPath() // This now only clears previous visualization, not walls
+    clearPath()
 
-    // Wait for clear to complete
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    const cells = walls.map((line) => line.map((isWall) => (isWall ? "wall" : "empty")))
+    const found = await requestPath(cells, start, end, selectedAlgorithm)
+    const total = found.visitedNodes.length + found.path.length
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    setResult(found)
 
-    try {
-      const response = await fetch("/api/pathfind", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          grid: grid.map((row) => row.map((cell) => cell.type)),
-          start: startPoint,
-          end: endPoint,
-          algorithm: selectedAlgorithm,
-        }),
+    const finish = () => {
+      setShown(total)
+      setSummary({
+        algorithm: selectedAlgorithm,
+        visited: found.visitedNodes.length,
+        steps: found.success ? found.path.length - 1 : null,
       })
-
-      if (!response.ok) {
-        throw new Error("Failed to get pathfinding result")
-      }
-
-      result = await response.json()
-
-      // Animate visited nodes
-      for (let i = 0; i < result.visitedNodes.length; i++) {
-        const { row, col } = result.visitedNodes[i]
-
-        setTimeout(() => {
-          setGrid((prevGrid) => {
-            const newGrid = prevGrid.map((gridRow) => [...gridRow])
-            // Only update if it's not a start or end node
-            if (newGrid[row][col].type !== "start" && newGrid[row][col].type !== "end") {
-              newGrid[row][col] = { ...newGrid[row][col], type: "visited", isAnimated: true }
-            }
-            return newGrid
-          })
-        }, i * 50)
-      }
-
-      // Animate final path
-      setTimeout(
-        () => {
-          result.path.forEach((node: { row: number; col: number }, index: number) => {
-            setTimeout(() => {
-              setGrid((prevGrid) => {
-                const newGrid = prevGrid.map((gridRow) => [...gridRow])
-                // Only update if it's not a start or end node
-                if (newGrid[node.row][node.col].type !== "start" && newGrid[node.row][node.col].type !== "end") {
-                  newGrid[node.row][node.col] = { ...newGrid[node.row][node.col], type: "path" }
-                }
-                return newGrid
-              })
-            }, index * 50)
-          })
-        },
-        result.visitedNodes.length * 50 + 500,
-      )
-    } catch (error) {
-      console.error("Error visualizing algorithm:", error)
-      // Fallback to client-side implementation
-      await visualizeClientSide()
+      setIsVisualizing(false)
     }
+    if (reduceMotion) return finish()
 
-    setTimeout(
-      () => {
-        setIsVisualizing(false)
-      },
-      (result?.visitedNodes?.length || 0) * 50 + (result?.path?.length || 0) * 50 + 1000,
-    )
-  }, [startPoint, endPoint, isVisualizing, grid, selectedAlgorithm, clearPath])
-
-  // Client-side fallback implementation
-  const visualizeClientSide = useCallback(async () => {
-    if (!startPoint || !endPoint) return
-
-    const visitedNodes: Array<{ row: number; col: number }> = []
-    const path: Array<{ row: number; col: number }> = []
-
-    // Simple BFS implementation as fallback
-    const queue = [startPoint]
-    const visited = new Set<string>()
-    const parent = new Map<string, { row: number; col: number }>()
-
-    visited.add(`${startPoint.row},${startPoint.col}`)
-
-    const directions = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ]
-
-    while (queue.length > 0) {
-      const current = queue.shift()!
-      visitedNodes.push(current)
-
-      if (current.row === endPoint.row && current.col === endPoint.col) {
-        // Reconstruct path
-        let pathNode = current;
-        
-        while (pathNode) {
-          path.unshift(pathNode)
-          const parentKey = `${pathNode.row},${pathNode.col}`
-          pathNode = parent.get(parentKey) || null
-        }
-        break
-      }
-
-      for (const [dr, dc] of directions) {
-        const newRow = current.row + dr
-        const newCol = current.col + dc
-        const key = `${newRow},${newCol}`
-
-        if (
-          newRow >= 0 &&
-          newRow < GRID_ROWS &&
-          newCol >= 0 &&
-          newCol < GRID_COLS &&
-          !visited.has(key) &&
-          grid[newRow][newCol].type !== "wall"
-        ) {
-          visited.add(key)
-          parent.set(key, current)
-          queue.push({ row: newRow, col: newCol })
-        }
-      }
+    const began = performance.now()
+    const tick = (now: number) => {
+      // A frame's timestamp can be slightly earlier than `began`.
+      const count = Math.max(0, Math.floor((now - began) / MS_PER_CELL[speed]))
+      if (count >= total) return finish()
+      setShown(count)
+      frame.current = requestAnimationFrame(tick)
     }
+    frame.current = requestAnimationFrame(tick)
+  }, [isVisualizing, walls, start, end, selectedAlgorithm, speed, clearPath])
 
-    // Animate results
-    for (let i = 0; i < visitedNodes.length; i++) {
-      const { row, col } = visitedNodes[i]
-
-      setTimeout(() => {
-        setGrid((prevGrid) => {
-          const newGrid = prevGrid.map((gridRow) => [...gridRow])
-          if (newGrid[row][col].type === "empty") {
-            newGrid[row][col] = { ...newGrid[row][col], type: "visited", isAnimated: true }
-          }
-          return newGrid
-        })
-      }, i * 50)
+  const grid = useMemo(() => {
+    const cells = walls.map((line) => line.map<CellType>((isWall) => (isWall ? "wall" : "empty")))
+    if (result) {
+      const { visitedNodes, path } = result
+      for (const { row, col } of visitedNodes.slice(0, shown)) cells[row][col] = "visited"
+      for (const { row, col } of path.slice(0, Math.max(0, shown - visitedNodes.length))) cells[row][col] = "path"
     }
-
-    // Animate path
-    setTimeout(
-      () => {
-        path.forEach((node, index) => {
-          setTimeout(() => {
-            setGrid((prevGrid) => {
-              const newGrid = prevGrid.map((gridRow) => [...gridRow])
-              if (
-                newGrid[node.row][node.col].type === "visited" ||
-                newGrid[node.row][node.col].type === "start" ||
-                newGrid[node.row][node.col].type === "end"
-              ) {
-                newGrid[node.row][node.col] = { ...newGrid[node.row][node.col], type: "path" }
-              }
-              return newGrid
-            })
-          }, index * 50)
-        })
-      },
-      visitedNodes.length * 50 + 500,
-    )
-  }, [startPoint, endPoint, grid])
+    cells[start.row][start.col] = "start"
+    cells[end.row][end.col] = "end"
+    return cells
+  }, [walls, result, shown, start, end])
 
   const value: GridContextType = {
     grid,
-    startPoint,
-    endPoint,
     selectedAlgorithm,
+    speed,
     isVisualizing,
-    drawingMode,
-    initializeGrid,
-    updateCell,
-    setStartPoint,
-    setEndPoint,
+    summary,
     setSelectedAlgorithm,
-    setIsVisualizing,
-    setDrawingMode,
-    clearGrid,
+    setSpeed,
+    setWall,
+    moveEndpoint,
+    clearBoard,
     clearPath,
-    clearWallsAndWeights, // Expose the new function
     generateMaze,
-    visualizeAlgorithm,
+    visualize,
   }
 
   return <GridContext.Provider value={value}>{children}</GridContext.Provider>
@@ -452,8 +181,6 @@ export function GridProvider({ children }: { children: React.ReactNode }) {
 
 export function useGrid() {
   const context = useContext(GridContext)
-  if (context === undefined) {
-    throw new Error("useGrid must be used within a GridProvider")
-  }
+  if (context === undefined) throw new Error("useGrid must be used within a GridProvider")
   return context
 }

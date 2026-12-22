@@ -1,4 +1,5 @@
 "use client"
+import { AlgorithmInfo } from "@/components/algorithm-info"
 import { Grid } from "@/components/grid"
 import { ControlPanel } from "@/components/control-panel"
 import { Header } from "@/components/header"
@@ -10,12 +11,11 @@ export default function PathfindingVisualizer() {
       <GridProvider>
         <div className="container mx-auto px-4 py-6">
           <Header />
-          <div className="mt-8">
+          <main className="mt-8 space-y-6">
             <ControlPanel />
-            <div className="mt-6">
-              <Grid />
-            </div>
-          </div>
+            <Grid />
+            <AlgorithmInfo />
+          </main>
         </div>
       </GridProvider>
     </div>

@@ -29,12 +29,14 @@ const same = (a: Coordinate, b: Coordinate) => a.row === b.row && a.col === b.co
 
 const manhattan = (a: Coordinate, b: Coordinate) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col)
 
+export const isWall = (grid: CellGrid, { row, col }: Coordinate) => grid[row][col] === "wall"
+
 const inBounds = (grid: CellGrid, { row, col }: Coordinate) =>
   row >= 0 && row < grid.length && col >= 0 && col < grid[row].length
 
 function neighbours(grid: CellGrid, { row, col }: Coordinate): Coordinate[] {
   return DIRECTIONS.map(([dr, dc]) => ({ row: row + dr, col: col + dc })).filter(
-    (cell) => inBounds(grid, cell) && grid[cell.row][cell.col] !== "wall",
+    (cell) => inBounds(grid, cell) && !isWall(grid, cell),
   )
 }
 
@@ -178,6 +180,8 @@ export function findPath(
   end: Coordinate,
   algorithm: Algorithm,
 ): PathfindingResult {
+  if (isWall(grid, start) || isWall(grid, end)) return { visitedNodes: [], path: [], success: false }
+
   switch (algorithm) {
     case "bfs":
       return breadthFirst(grid, start, end)

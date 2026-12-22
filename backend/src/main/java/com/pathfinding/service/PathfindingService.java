@@ -25,6 +25,10 @@ public class PathfindingService {
      * @return PathfindingResponse with results
      */
     public PathfindingResponse executeAlgorithm(PathfindingRequest request) {
+        if (isWall(request.getGrid(), request.getStart()) || isWall(request.getGrid(), request.getEnd())) {
+            return new PathfindingResponse(new ArrayList<>(), new ArrayList<>(), false, "Start and end must not be walls");
+        }
+
         String algorithm = request.getAlgorithm().toLowerCase();
         
         switch (algorithm) {
@@ -294,6 +298,13 @@ public class PathfindingService {
      */
     private boolean isValidMove(String[][] grid, int row, int col, int rows, int cols) {
         return row >= 0 && row < rows && col >= 0 && col < cols && !grid[row][col].equals("wall");
+    }
+
+    /**
+     * Check if a cell inside the grid is a wall.
+     */
+    public static boolean isWall(String[][] grid, Coordinate cell) {
+        return "wall".equals(grid[cell.getRow()][cell.getCol()]);
     }
 
     /**

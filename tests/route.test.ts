@@ -42,6 +42,10 @@ it.each([
   ["an empty grid", { ...valid, grid: [] }],
   ["a ragged grid", { ...valid, grid: [["empty"], ["empty", "empty"]] }],
   ["a start outside the grid", { ...valid, start: { row: 9, col: 0 } }],
+  ["a start on a wall", { ...valid, start: { row: 0, col: 1 } }],
+  ["an end on a wall", { ...valid, end: { row: 0, col: 1 } }],
+  ["a null cell", { ...valid, grid: [["empty", null], ["empty", "empty"]] }],
+  ["a number cell", { ...valid, grid: [["empty", "wall"], [0, "empty"]] }],
   ["an oversized grid", { ...valid, grid: Array(101).fill(Array(100).fill("empty")) }],
 ])("rejects %s", async (_, body) => {
   const response = await post(body)

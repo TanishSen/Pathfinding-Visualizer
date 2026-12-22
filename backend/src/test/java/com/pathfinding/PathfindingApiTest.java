@@ -43,6 +43,11 @@ class PathfindingApiTest {
     }
 
     @Test
+    void rejectsAnEndOnAWall() throws Exception {
+        solve("{\"row\": 0, \"col\": 1}").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejectsAMissingEnd() throws Exception {
         solve("null").andExpect(status().isBadRequest());
     }

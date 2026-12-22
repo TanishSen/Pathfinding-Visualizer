@@ -43,6 +43,12 @@ public class PathfindingController {
                     .body(new PathfindingResponse(null, null, false, "Start and end must be inside the grid"));
             }
 
+            if (PathfindingService.isWall(request.getGrid(), request.getStart())
+                || PathfindingService.isWall(request.getGrid(), request.getEnd())) {
+                return ResponseEntity.badRequest()
+                    .body(new PathfindingResponse(null, null, false, "Start and end must not be walls"));
+            }
+
             // Execute pathfinding algorithm
             PathfindingResponse response = pathfindingService.executeAlgorithm(request);
             

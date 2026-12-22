@@ -194,8 +194,6 @@ public class PathfindingService {
             if (current.getRow() == end.getRow() && current.getCol() == end.getCol()) {
                 // Path reconstruction using the 'parent' field of the Node
                 List<Coordinate> path = reconstructPath(current);
-                System.out.println("Dijkstra Result: Visited Nodes Count = " + visitedNodes.size() + ", Path Length = " + path.size() + ", Success = " + true);
-                System.out.println("Dijkstra Path: " + path);
                 return new PathfindingResponse(visitedNodes, path, true, "Path found using Dijkstra");
             }
             
@@ -219,7 +217,6 @@ public class PathfindingService {
                 }
             }
         }
-        System.out.println("Dijkstra Result: No path found. Visited Nodes Count = " + visitedNodes.size());
         return new PathfindingResponse(visitedNodes, new ArrayList<>(), false, "No path found using Dijkstra");
     }
 

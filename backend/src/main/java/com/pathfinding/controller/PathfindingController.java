@@ -1,5 +1,6 @@
 package com.pathfinding.controller;
 
+import com.pathfinding.dto.Coordinate;
 import com.pathfinding.dto.PathfindingRequest;
 import com.pathfinding.dto.PathfindingResponse;
 import com.pathfinding.service.PathfindingService;
@@ -37,6 +38,11 @@ public class PathfindingController {
                     .body(new PathfindingResponse(null, null, false, "Missing required fields"));
             }
 
+            if (!isInside(request, request.getStart()) || !isInside(request, request.getEnd())) {
+                return ResponseEntity.badRequest()
+                    .body(new PathfindingResponse(null, null, false, "Start and end must be inside the grid"));
+            }
+
             // Execute pathfinding algorithm
             PathfindingResponse response = pathfindingService.executeAlgorithm(request);
             
@@ -46,6 +52,12 @@ public class PathfindingController {
             return ResponseEntity.internalServerError()
                 .body(new PathfindingResponse(null, null, false, "Algorithm execution failed: " + e.getMessage()));
         }
+    }
+
+    private static boolean isInside(PathfindingRequest request, Coordinate cell) {
+        String[][] grid = request.getGrid();
+        return cell.getRow() >= 0 && cell.getRow() < grid.length
+            && cell.getCol() >= 0 && cell.getCol() < grid[cell.getRow()].length;
     }
 
     /**

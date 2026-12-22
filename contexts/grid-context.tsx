@@ -94,7 +94,7 @@ export function GridProvider({ children }: { children: React.ReactNode }) {
     ({ row, col }: Coordinate, isWall: boolean) => {
       if (isAt(start, row, col) || isAt(end, row, col) || walls[row][col] === isWall) return
       clearPath()
-      setWalls((previous) => previous.map((line, r) => (r === row ? line.with(col, isWall) : line)))
+      setWalls((previous) => previous.map((line, r) => (r === row ? line.map((was, c) => (c === col ? isWall : was)) : line)))
     },
     [start, end, walls, clearPath],
   )
@@ -139,7 +139,8 @@ export function GridProvider({ children }: { children: React.ReactNode }) {
 
     const began = performance.now()
     const tick = (now: number) => {
-      const count = Math.floor((now - began) / MS_PER_CELL[speed])
+      // A frame's timestamp can be slightly earlier than `began`.
+      const count = Math.max(0, Math.floor((now - began) / MS_PER_CELL[speed]))
       if (count >= total) return finish()
       setShown(count)
       frame.current = requestAnimationFrame(tick)

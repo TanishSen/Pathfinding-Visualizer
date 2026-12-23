@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { ALGORITHMS, findPath, type Algorithm, type Coordinate } from "@/lib/pathfinding"
+import { ALGORITHMS, findPath, isWall, type Algorithm, type Coordinate } from "@/lib/pathfinding"
 
 const MAX_CELLS = 10_000
 
@@ -23,10 +23,12 @@ function validate(body: Partial<PathfindRequest> | null): string | null {
     return "grid must be a non-empty rectangle"
   }
   if (grid.length * cols > MAX_CELLS) return `grid is limited to ${MAX_CELLS} cells`
+  if (!grid.flat().every((cell) => typeof cell === "string")) return "every grid cell must be a string"
 
   const inside = ({ row, col }: Coordinate) =>
     Number.isInteger(row) && Number.isInteger(col) && row >= 0 && row < grid.length && col >= 0 && col < cols
   if (!inside(start) || !inside(end)) return "start and end must be inside the grid"
+  if (isWall(grid, start) || isWall(grid, end)) return "start and end must not be walls"
   return null
 }
 

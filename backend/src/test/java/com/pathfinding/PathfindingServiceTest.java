@@ -56,6 +56,25 @@ class PathfindingServiceTest {
         assertTrue(response.getPath().isEmpty());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"bfs", "dfs", "dijkstra", "astar"})
+    void findsNoRouteWhenAnEndpointIsAWall(String algorithm) {
+        for (String row : List.of("#..", "..#", "#")) {
+            PathfindingResponse response = solve(algorithm, row);
+            assertFalse(response.isSuccess());
+            assertTrue(response.getVisitedNodes().isEmpty());
+            assertTrue(response.getPath().isEmpty());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"bfs", "dfs", "dijkstra", "astar"})
+    void treatsAMissingCellAsEmpty(String algorithm) {
+        PathfindingRequest request =
+            new PathfindingRequest(new String[1][3], new Coordinate(0, 0), new Coordinate(0, 2), algorithm);
+        assertEquals(3, service.executeAlgorithm(request).getPath().size());
+    }
+
     @Test
     void rejectsAnUnknownAlgorithm() {
         assertFalse(solve("greedy", "..").isSuccess());

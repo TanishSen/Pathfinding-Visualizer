@@ -59,6 +59,12 @@ describe.each(ALGORITHMS)("%s", (algorithm) => {
     expect(result.visitedNodes).toHaveLength(4)
   })
 
+  it.each([["#.."], ["..#"], ["#"]])("finds no route when an endpoint is a wall: %s", (row) => {
+    const { grid } = parse(row)
+    const end = { row: 0, col: row.length - 1 }
+    expect(findPath(grid, { row: 0, col: 0 }, end, algorithm)).toEqual({ success: false, visitedNodes: [], path: [] })
+  })
+
   it("handles a start that is already the end", () => {
     const here = { row: 0, col: 0 }
     expect(findPath([["empty"]], here, here, algorithm)).toEqual({

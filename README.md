@@ -10,6 +10,8 @@ Watch Dijkstra, A*, breadth-first and depth-first search explore a grid, and com
 
 - Draw and erase walls by dragging, with a mouse or by touch
 - Drag the start and end cells anywhere on the 25 × 50 grid
+- Edit by keyboard: arrow keys move around the grid, Space adds or removes a wall, S and E place the start and end
+- On phones the grid scrolls sideways: tap to change one wall, or switch to drawing by dragging
 - Generate a random maze that always has a route
 - Choose the animation speed; `prefers-reduced-motion` skips straight to the result
 - See how many cells each run explored and how long the route is
@@ -32,7 +34,7 @@ Browser ──POST /api/pathfind──► Next.js route ──► TypeScript sol
                                        └────────► Spring Boot service (optional)
 ```
 
-The solver is written twice: in TypeScript (`lib/pathfinding.ts`) and in Java (`backend/`). The live demo uses the TypeScript one. Set `PATHFINDING_API_URL` to send requests to the Java service instead. If that service is down, the route solves the grid itself, and if the route can't be reached, the browser does.
+The solver is written twice: in TypeScript (`lib/pathfinding.ts`) and in Java (`backend/`). The live demo uses the TypeScript one. Set `PATHFINDING_API_URL` to send requests to the Java service instead. If that service is down, the route solves the grid itself, and if the route can't be reached or takes longer than 8 seconds, the browser does.
 
 | Path | What it holds |
 | --- | --- |
@@ -74,7 +76,7 @@ PATHFINDING_API_URL=http://localhost:8080 npm run dev
 }
 ```
 
-`algorithm` is `dijkstra`, `astar`, `bfs` or `dfs`. The response lists `visitedNodes` in the order they were explored, the `path` from start to end, and `success`. Invalid input returns 400.
+`algorithm` is `dijkstra`, `astar`, `bfs` or `dfs`. The response lists `visitedNodes` in the order they were explored, the `path` from start to end, and `success`. Invalid input, including a start or end on a wall, returns 400.
 
 ## Tests
 

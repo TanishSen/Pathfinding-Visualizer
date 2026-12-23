@@ -74,7 +74,8 @@ export function ControlPanel() {
         </Button>
       </div>
       <p className="mt-4 text-sm text-gray-300">
-        Drag on empty cells to draw walls and on walls to erase them. Drag the green or red cell to move the start or end.
+        <span className="phone:hidden">Drag on empty cells to draw walls and on walls to erase them. </span>
+        Drag the green or red cell to move the start or end.
       </p>
     </div>
   )

@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 // all in fixtures is set to tailwind v3 as interims solutions
 
@@ -93,6 +94,10 @@ const config: Config = {
   		}
   	}
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // A touch screen narrower than `md`, where the grid scrolls sideways.
+    plugin(({ addVariant }) => addVariant("phone", "@media (max-width: 767.98px) and (any-pointer: coarse)")),
+  ],
 };
 export default config;

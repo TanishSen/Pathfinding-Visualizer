@@ -130,7 +130,7 @@ export function Grid() {
           aria-describedby="grid-keys"
           tabIndex={0}
           className={cn(
-            "group relative grid min-w-[1200px] touch-none select-none outline-none md:min-w-0",
+            "group relative grid min-w-[1200px] bg-gray-200 touch-none select-none outline-none md:min-w-0",
             !touchDraws && "phone:touch-manipulation",
           )}
           style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}

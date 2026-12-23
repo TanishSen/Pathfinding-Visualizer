@@ -172,7 +172,7 @@ public class PathfindingService {
         // Initialize distances
         for (int i = 0; i < rows; i++) {
             for (int j = 0; j < cols; j++) {
-                if (!grid[i][j].equals("wall")) {
+                if (!"wall".equals(grid[i][j])) {
                     String key = i + "," + j;
                     distances.put(key, (i == start.getRow() && j == start.getCol()) ? 0 : Integer.MAX_VALUE);
                 }
@@ -297,7 +297,7 @@ public class PathfindingService {
      * Check if a move to the specified coordinates is valid.
      */
     private boolean isValidMove(String[][] grid, int row, int col, int rows, int cols) {
-        return row >= 0 && row < rows && col >= 0 && col < cols && !grid[row][col].equals("wall");
+        return row >= 0 && row < rows && col >= 0 && col < cols && !"wall".equals(grid[row][col]);
     }
 
     /**

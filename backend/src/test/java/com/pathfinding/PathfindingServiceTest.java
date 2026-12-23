@@ -67,6 +67,14 @@ class PathfindingServiceTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"bfs", "dfs", "dijkstra", "astar"})
+    void treatsAMissingCellAsEmpty(String algorithm) {
+        PathfindingRequest request =
+            new PathfindingRequest(new String[1][3], new Coordinate(0, 0), new Coordinate(0, 2), algorithm);
+        assertEquals(3, service.executeAlgorithm(request).getPath().size());
+    }
+
     @Test
     void rejectsAnUnknownAlgorithm() {
         assertFalse(solve("greedy", "..").isSuccess());

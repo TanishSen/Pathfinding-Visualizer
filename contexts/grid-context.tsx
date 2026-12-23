@@ -2,13 +2,8 @@
 
 import type React from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import {
-  findPath,
-  generateMaze as carveMaze,
-  type Algorithm,
-  type Coordinate,
-  type PathfindingResult,
-} from "@/lib/pathfinding"
+import { generateMaze as carveMaze, type Algorithm, type Coordinate, type PathfindingResult } from "@/lib/pathfinding"
+import { requestPath } from "@/lib/request-path"
 
 export type CellType = "empty" | "wall" | "start" | "end" | "visited" | "path"
 export type Speed = "slow" | "normal" | "fast"
@@ -40,34 +35,16 @@ const GridContext = createContext<GridContextType | undefined>(undefined)
 
 export const GRID_ROWS = 25
 export const GRID_COLS = 50
+export const DEFAULT_START: Coordinate = { row: 12, col: 10 }
 
 const MS_PER_CELL: Record<Speed, number> = { slow: 40, normal: 10, fast: 2 }
 
 const emptyWalls = () => Array.from({ length: GRID_ROWS }, () => Array<boolean>(GRID_COLS).fill(false))
 const isAt = (a: Coordinate, row: number, col: number) => a.row === row && a.col === col
 
-async function requestPath(
-  grid: string[][],
-  start: Coordinate,
-  end: Coordinate,
-  algorithm: Algorithm,
-): Promise<PathfindingResult> {
-  try {
-    const response = await fetch("/api/pathfind", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ grid, start, end, algorithm }),
-    })
-    if (response.ok) return await response.json()
-  } catch {
-    // Offline or API down: the same solver runs in the browser.
-  }
-  return findPath(grid, start, end, algorithm)
-}
-
 export function GridProvider({ children }: { children: React.ReactNode }) {
   const [walls, setWalls] = useState(emptyWalls)
-  const [start, setStart] = useState<Coordinate>({ row: 12, col: 10 })
+  const [start, setStart] = useState(DEFAULT_START)
   const [end, setEnd] = useState<Coordinate>({ row: 12, col: 39 })
   const [selectedAlgorithm, setSelectedAlgorithm] = useState<Algorithm>("dijkstra")
   const [speed, setSpeed] = useState<Speed>("normal")

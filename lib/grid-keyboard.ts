@@ -35,6 +35,8 @@ export const describeCell = ({ row, col }: Coordinate, type: CellType) =>
 export function refusal(key: EditKey, type: CellType): string | null {
   if (key === " ") return type === "start" || type === "end" ? `The ${type} can't be a wall` : null
   if (type === "wall") return "Remove this wall first"
-  if (type === (key === "s" ? "end" : "start")) return "The start and end need different cells"
+  const [moving, other] = key === "s" ? ["start", "end"] : ["end", "start"]
+  if (type === other) return "The start and end need different cells"
+  if (type === moving) return `The ${moving} is already here`
   return null
 }

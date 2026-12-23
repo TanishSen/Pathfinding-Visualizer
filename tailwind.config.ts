@@ -96,8 +96,8 @@ const config: Config = {
   },
   plugins: [
     require("tailwindcss-animate"),
-    // A touch screen narrower than `md`, where the grid scrolls sideways.
-    plugin(({ addVariant }) => addVariant("phone", "@media (max-width: 767.98px) and (any-pointer: coarse)")),
+    // A touch screen narrower than `lg`, which includes phones on their side. The grid scrolls sideways there.
+    plugin(({ addVariant }) => addVariant("phone", "@media (max-width: 1023.98px) and (any-pointer: coarse)")),
   ],
 };
 export default config;

@@ -12,7 +12,7 @@ interface Drag {
   pointerId: number
   /** "tap" changes one wall when the finger lifts, so a swipe can still scroll. */
   kind: "start" | "end" | "draw" | "erase" | "tap"
-  /** Null until the pointer is over a cell, and again after it leaves the grid. */
+  /** The cell a tap began on. Otherwise null until the pointer moves, and again after it leaves the grid. */
   last: Coordinate | null
 }
 
@@ -71,7 +71,7 @@ export function Grid() {
     // The CSS decides when a finger or pen scrolls, so ask it rather than repeat the breakpoint here.
     const swipeScrolls = event.pointerType !== "mouse" && getComputedStyle(event.currentTarget).touchAction !== "none"
     const kind = type === "start" || type === "end" ? type : swipeScrolls ? "tap" : wallKind
-    drag.current = { pointerId: event.pointerId, kind, last: null }
+    drag.current = { pointerId: event.pointerId, kind, last: kind === "tap" ? cell : null }
     if (kind === wallKind) apply(drag.current, cell)
   }
 
@@ -85,8 +85,10 @@ export function Grid() {
 
   const handleUp = (event: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.pointerId !== event.pointerId) return
-    const cell = drag.current.kind === "tap" && cellAt(event)
-    if (cell) setWall(cell, cell.type !== "wall")
+    const { kind, last } = drag.current
+    const cell = kind === "tap" && cellAt(event)
+    // A finger that slid on to another cell didn't mean to tap it.
+    if (cell && cell.row === last?.row && cell.col === last.col) setWall(cell, cell.type !== "wall")
     drag.current = null
   }
 
@@ -122,7 +124,7 @@ export function Grid() {
         </Button>
         <p>{touchDraws ? "Drag to draw or erase walls." : "Swipe to scroll. Tap to add or remove a wall."}</p>
       </div>
-      {/* Below `md` the cells stay 24px wide, big enough to touch, and the grid scrolls sideways in this box. */}
+      {/* On phones and below `md` the cells stay 24px wide, big enough to touch, and the grid scrolls sideways in this box. */}
       <div className="overflow-x-auto rounded border-2 border-gray-600 bg-gray-800 p-1 has-[:focus-visible]:border-white sm:p-2">
         <div
           role="application"
@@ -130,7 +132,7 @@ export function Grid() {
           aria-describedby="grid-keys"
           tabIndex={0}
           className={cn(
-            "group relative grid min-w-[1200px] bg-gray-200 touch-none select-none outline-none md:min-w-0",
+            "group relative grid min-w-[1200px] bg-gray-200 touch-none select-none outline-none md:min-w-0 phone:!min-w-[1200px]",
             !touchDraws && "phone:touch-manipulation",
           )}
           style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}

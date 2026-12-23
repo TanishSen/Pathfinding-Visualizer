@@ -42,4 +42,9 @@ describe("refusal", () => {
       expect(refusal(key, type)).toBeTruthy()
     }
   })
+
+  it("does nothing when the start or end is already there", () => {
+    expect(refusal("s", "start")).toBe("The start is already here")
+    expect(refusal("e", "end")).toBe("The end is already here")
+  })
 })
